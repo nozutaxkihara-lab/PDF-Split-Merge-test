@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Split & Merge Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f4f7f6;
+            color: #374151;
+        }
+        .material-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: transform 0.2s;
+        }
+        .btn-primary {
+            background-color: #3b5d7a;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.2s, box-shadow 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: #2c475d;
+            box-shadow: 0 4px 12px rgba(59, 93, 122, 0.3);
+        }
+        .btn-secondary {
+            background-color: #e5e7eb;
+            color: #374151;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+        .btn-secondary:hover {
+            background-color: #d1d5db;
+        }
+        .drop-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            transition: border-color 0.2s, background-color 0.2s;
+            cursor: pointer;
+        }
+        .drop-zone:hover {
+            border-color: #3b5d7a;
+            background-color: #f0f4f8;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <header class="mb-10 text-center">
+            <h1 class="text-3xl font-bold text-[#2c475d] mb-2">PDF Split & Merge</h1>
+            <p class="text-gray-600">ブラウザ上でPDFの結合・分割を安全に行います</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Merge Section -->
+            <section class="material-card p-6">
+                <div class="flex items-center mb-4">
+                    <svg class="w-6 h-6 mr-2 text-[#3b5d7a]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"></path></svg>
+                    <h2 class="text-xl font-semibold">PDFを結合</h2>
+                </div>
+                <div id="merge-drop-zone" class="drop-zone mb-4">
+                    <p class="text-sm text-gray-500">PDFファイルを複数選択、またはドラッグ＆ドロップ</p>
+                    <input type="file" id="merge-input" multiple accept="application/pdf" class="hidden">
+                </div>
+                <ul id="merge-list" class="text-xs text-gray-500 mb-4 max-h-32 overflow-y-auto space-y-1"></ul>
+                <button id="merge-btn" class="btn-primary w-full disabled:opacity-50" disabled>結合して保存</button>
+            </section>
+
+            <!-- Split Section -->
+            <section class="material-card p-6">
+                <div class="flex items-center mb-4">
+                    <svg class="w-6 h-6 mr-2 text-[#3b5d7a]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758L6.242 12m11.758 0l-2.879-2.879M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    <h2 class="text-xl font-semibold">PDFを分割</h2>
+                </div>
+                <div id="split-drop-zone" class="drop-zone mb-4">
+                    <p class="text-sm text-gray-500 text-center">PDFファイルを選択、またはドラッグ＆ドロップ</p>
+                    <input type="file" id="split-input" accept="application/pdf" class="hidden">
+                </div>
+                <div id="split-controls" class="hidden">
+                    <p id="split-filename" class="text-xs text-gray-500 mb-2 truncate"></p>
+                    <label class="block text-sm font-medium mb-1">抽出するページ範囲:</label>
+                    <input type="text" id="page-range" placeholder="例: 1, 3-5" class="w-full border rounded-lg p-2 mb-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#3b5d7a]">
+                    <button id="split-btn" class="btn-primary w-full">抽出して保存</button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Status Message Box -->
+        <div id="status-box" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full bg-gray-800 text-white text-sm hidden shadow-xl">
+            メッセージ
+        </div>
+    </div>
+
+    <script>
+        const { PDFDocument } = PDFLib;
+
+        // UI Components
+        const statusBox = document.getElementById('status-box');
+        const showStatus = (msg, duration = 3000) => {
+            statusBox.textContent = msg;
+            statusBox.classList.remove('hidden');
+            setTimeout(() => statusBox.classList.add('hidden'), duration);
+        };
+
+        // --- MERGE LOGIC ---
+        const mergeInput = document.getElementById('merge-input');
+        const mergeDropZone = document.getElementById('merge-drop-zone');
+        const mergeList = document.getElementById('merge-list');
+        const mergeBtn = document.getElementById('merge-btn');
+        let mergeFiles = [];
+
+        mergeDropZone.onclick = () => mergeInput.click();
+        mergeInput.onchange = (e) => handleMergeFiles(e.target.files);
+        
+        mergeDropZone.ondragover = (e) => { e.preventDefault(); mergeDropZone.classList.add('bg-blue-50'); };
+        mergeDropZone.ondragleave = () => mergeDropZone.classList.remove('bg-blue-50');
+        mergeDropZone.ondrop = (e) => {
+            e.preventDefault();
+            mergeDropZone.classList.remove('bg-blue-50');
+            handleMergeFiles(e.dataTransfer.files);
+        };
+
+        function handleMergeFiles(files) {
+            const newFiles = Array.from(files).filter(f => f.type === 'application/pdf');
+            mergeFiles = [...mergeFiles, ...newFiles];
+            updateMergeUI();
+        }
+
+        function updateMergeUI() {
+            mergeList.innerHTML = mergeFiles.map((f, i) => `<li>${i+1}. ${f.name}</li>`).join('');
+            mergeBtn.disabled = mergeFiles.length < 2;
+        }
+
+        mergeBtn.onclick = async () => {
+            try {
+                showStatus('結合処理中...');
+                const mergedPdf = await PDFDocument.create();
+                
+                for (const file of mergeFiles) {
+                    const bytes = await file.arrayBuffer();
+                    const pdf = await PDFDocument.load(bytes);
+                    const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                    copiedPages.forEach(page => mergedPdf.addPage(page));
+                }
+
+                const pdfBytes = await mergedPdf.save();
+                download(pdfBytes, 'merged_document.pdf');
+                showStatus('結合完了');
+            } catch (err) {
+                showStatus('エラーが発生しました');
+                console.error(err);
+            }
+        };
+
+        // --- SPLIT LOGIC ---
+        const splitInput = document.getElementById('split-input');
+        const splitDropZone = document.getElementById('split-drop-zone');
+        const splitControls = document.getElementById('split-controls');
+        const splitBtn = document.getElementById('split-btn');
+        const pageRangeInput = document.getElementById('page-range');
+        const splitFilename = document.getElementById('split-filename');
+        let splitFile = null;
+
+        splitDropZone.onclick = () => splitInput.click();
+        splitInput.onchange = (e) => handleSplitFile(e.target.files[0]);
+
+        splitDropZone.ondragover = (e) => { e.preventDefault(); splitDropZone.classList.add('bg-blue-50'); };
+        splitDropZone.ondragleave = () => splitDropZone.classList.remove('bg-blue-50');
+        splitDropZone.ondrop = (e) => {
+            e.preventDefault();
+            splitDropZone.classList.remove('bg-blue-50');
+            handleSplitFile(e.dataTransfer.files[0]);
+        };
+
+        function handleSplitFile(file) {
+            if (file && file.type === 'application/pdf') {
+                splitFile = file;
+                splitFilename.textContent = `選択中: ${file.name}`;
+                splitDropZone.classList.add('hidden');
+                splitControls.classList.remove('hidden');
+            }
+        }
+
+        splitBtn.onclick = async () => {
+            if (!splitFile) return;
+            const rangeStr = pageRangeInput.value.trim();
+            if (!rangeStr) {
+                showStatus('ページ範囲を入力してください');
+                return;
+            }
+
+            try {
+                showStatus('分割処理中...');
+                const bytes = await splitFile.arrayBuffer();
+                const srcDoc = await PDFDocument.load(bytes);
+                const totalPages = srcDoc.getPageCount();
+                
+                const pagesToExtract = parseRange(rangeStr, totalPages);
+                if (pagesToExtract.length === 0) {
+                    showStatus('有効なページ範囲ではありません');
+                    return;
+                }
+
+                const newDoc = await PDFDocument.create();
+                const copiedPages = await newDoc.copyPages(srcDoc, pagesToExtract.map(p => p - 1));
+                copiedPages.forEach(page => newDoc.addPage(page));
+
+                const pdfBytes = await newDoc.save();
+                download(pdfBytes, `split_${splitFile.name}`);
+                showStatus('分割完了');
+            } catch (err) {
+                showStatus('エラーが発生しました。範囲を確認してください。');
+                console.error(err);
+            }
+        };
+
+        // Helper: Parse range string (e.g., "1, 3-5")
+        function parseRange(str, max) {
+            const pages = new Set();
+            const parts = str.split(',');
+            for (let part of parts) {
+                part = part.trim();
+                if (part.includes('-')) {
+                    const [start, end] = part.split('-').map(Number);
+                    if (start && end && start <= end) {
+                        for (let i = start; i <= end; i++) {
+                            if (i > 0 && i <= max) pages.add(i);
+                        }
+                    }
+                } else {
+                    const num = Number(part);
+                    if (num && num > 0 && num <= max) pages.add(num);
+                }
+            }
+            return Array.from(pages).sort((a, b) => a - b);
+        }
+
+        // Helper: Trigger Download
+        function download(bytes, filename) {
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+        }
+    </script>
+</body>
+</html>
